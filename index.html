@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Simulador de presupuesto personal con ingresos, gastos, saldo e historial local.">
+  <title>Mi presupuesto | Simulador</title>
+  <style>
+    /* TEMA: Variables CSS en :root. Se declaran una sola vez y se reutilizan en toda la página. */
+    :root {
+      --fondo: #f4f7fb;
+      --superficie: #ffffff;
+      --texto: #172033;
+      --suave: #687386;
+      --primario: #3858d6;
+      --primario-oscuro: #2944b3;
+      --verde: #16845b;
+      --rojo: #c34848;
+      --borde: #e4e9f1;
+      --sombra: 0 12px 32px rgba(24, 39, 75, .08);
+      --radio: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--fondo);
+      color: var(--texto);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    .contenedor { width: min(1100px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 34px 0 24px; }
+    .encabezado {
+      /* TEMA: Flexbox. Alinea el título y la etiqueta en una misma fila y permite que se acomoden en móvil. */
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .marca { color: var(--primario); font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 5px 0 4px; font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+    .subtitulo { margin: 0; color: var(--suave); }
+    .etiqueta { background: #e8edff; color: var(--primario-oscuro); border-radius: 999px; padding: 8px 13px; font-size: .82rem; font-weight: 700; }
+
+    main { padding-bottom: 48px; }
+    /* TEMA: CSS Grid. Organiza las tarjetas de resumen en tres columnas. */
+    .resumen {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 12px 0 22px;
+    }
+    .tarjeta, .panel { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra); }
+    .tarjeta { padding: 20px; }
+    .tarjeta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--suave); font-size: .9rem; }
+    .icono { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: #eef1ff; color: var(--primario); font-weight: 900; }
+    .monto { display: block; margin-top: 12px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .positivo { color: var(--verde); }
+    .negativo { color: var(--rojo); }
+
+    /* TEMA: CSS Grid. Divide el contenido principal en formulario y panel de historial. */
+    .contenido { display: grid; grid-template-columns: minmax(280px, .82fr) minmax(0, 1.4fr); gap: 18px; align-items: start; }
+    .panel { padding: 22px; }
+    h2 { margin: 0 0 5px; font-size: 1.2rem; letter-spacing: -.02em; }
+    .ayuda { margin: 0 0 20px; color: var(--suave); font-size: .9rem; }
+    .campo { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 7px; font-size: .88rem; font-weight: 700; }
+    input, select {
+      width: 100%; min-height: 45px; border: 1px solid var(--borde); border-radius: 11px;
+      padding: 10px 12px; color: var(--texto); background: #fff; font: inherit; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primario); box-shadow: 0 0 0 3px rgba(56, 88, 214, .12); }
+    button { border: 0; border-radius: 11px; padding: 12px 16px; font: inherit; font-weight: 750; cursor: pointer; transition: .15s ease; }
+    button:focus-visible { outline: 3px solid rgba(56, 88, 214, .3); outline-offset: 2px; }
+    .boton-principal { width: 100%; background: var(--primario); color: white; }
+    .boton-principal:hover { background: var(--primario-oscuro); transform: translateY(-1px); }
+    .mensaje { min-height: 24px; margin: 12px 0 0; font-size: .86rem; }
+    .mensaje.error { color: var(--rojo); }
+    .mensaje.exito { color: var(--verde); }
+    .nota { margin-top: 18px; padding: 12px; border-radius: 12px; background: #f3f6ff; color: #4c5d91; font-size: .82rem; }
+
+    .barra-historial {
+      /* TEMA: Flexbox. Acomoda el encabezado del historial y sus controles. */
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .filtros { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filtros button { padding: 8px 11px; background: #f1f3f8; color: var(--suave); font-size: .8rem; }
+    .filtros button.activo { background: #e8edff; color: var(--primario); }
+    .lista { display: grid; gap: 9px; }
+    .movimiento { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--borde); }
+    .movimiento:last-child { border-bottom: 0; }
+    .detalle { min-width: 0; }
+    .descripcion { display: block; overflow-wrap: anywhere; font-weight: 750; }
+    .meta { color: var(--suave); font-size: .8rem; }
+    .importe { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .vacio { padding: 28px 12px; text-align: center; color: var(--suave); background: #f8f9fc; border-radius: 12px; }
+    .pie { margin-top: 18px; text-align: center; color: var(--suave); font-size: .8rem; }
+
+    @media (max-width: 760px) {
+      .resumen { grid-template-columns: 1fr; gap: 10px; }
+      .tarjeta { padding: 16px; }
+      .contenido { grid-template-columns: 1fr; }
+      .panel { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="contenedor">
+    <div class="encabezado">
+      <div>
+        <div class="marca">Finanzas personales</div>
+        <h1>Mi presupuesto</h1>
+        <p class="subtitulo">Organiza tus movimientos y conoce cuánto dinero tienes disponible.</p>
+      </div>
+      <span class="etiqueta">Simulador personal</span>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <section class="resumen" aria-label="Resumen del presupuesto">
+      <article class="tarjeta">
+        <div class="tarjeta-cabecera"><span>Ingresos totales</span><span class="icono">＋</span></div>
+        <strong class="monto positivo" id="totalIngresos">$0.00</strong>
+      </article>
+      <article class="tarjeta">
+        <div class="tarjeta-cabecera"><span>Gastos totales</span><span class="icono">−</span></div>
+        <strong class="monto negativo" id="totalGastos">$0.00</strong>
+      </article>
+      <article class="tarjeta">
+        <div class="tarjeta-cabecera"><span>Saldo disponible</span><span class="icono">＝</span></div>
+        <strong class="monto" id="saldo">$0.00</strong>
+      </article>
+    </section>
+
+    <section class="contenido">
+      <article class="panel">
+        <h2>Agregar movimiento</h2>
+        <p class="ayuda">Registra un ingreso o un gasto en tu presupuesto.</p>
+        <form id="formulario" novalidate>
+          <div class="campo">
+            <label for="tipo">Tipo de movimiento</label>
+            <select id="tipo" name="tipo" required>
+              <option value="ingreso">Ingreso</option>
+              <option value="gasto">Gasto</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="descripcion">Descripción</label>
+            <input id="descripcion" name="descripcion" type="text" maxlength="60" placeholder="Ej. Pago de nómina" required>
+          </div>
+          <div class="campo">
+            <label for="monto">Cantidad (MXN)</label>
+            <input id="monto" name="monto" type="number" min="0.01" step="0.01" placeholder="Ej. 1500.00" required>
+          </div>
+          <div class="campo">
+            <label for="fecha">Fecha</label>
+            <input id="fecha" name="fecha" type="date" required>
+          </div>
+          <button class="boton-principal" type="submit">Guardar movimiento</button>
+          <!-- TEMA: Validación sin alert(). Los errores se muestran en este elemento de la página. -->
+          <p class="mensaje" id="mensaje" role="status" aria-live="polite"></p>
+        </form>
+        <div class="nota">Tus movimientos se guardan en este navegador. No se envían a ningún servidor.</div>
+      </article>
+
+      <article class="panel">
+        <div class="barra-historial">
+          <div>
+            <h2>Historial</h2>
+            <p class="ayuda" style="margin:3px 0 0">Consulta los movimientos registrados.</p>
+          </div>
+          <div class="filtros" aria-label="Filtrar historial">
+            <button type="button" class="activo" data-filtro="todos">Todos</button>
+            <button type="button" data-filtro="ingreso">Ingresos</button>
+            <button type="button" data-filtro="gasto">Gastos</button>
+          </div>
+        </div>
+        <div class="lista" id="listaMovimientos" aria-live="polite"></div>
+        <p class="pie" id="contador">0 movimientos registrados</p>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    // TEMA: Variables JavaScript. const guarda referencias que no se reasignan y let permite cambiar el valor.
+    const CLAVE_STORAGE = "simuladorPresupuesto_v1";
+    let movimientos = cargarMovimientos();
+    let filtroActual = "todos";
+
+    const formulario = document.querySelector("#formulario");
+    const campoTipo = document.querySelector("#tipo");
+    const campoDescripcion = document.querySelector("#descripcion");
+    const campoMonto = document.querySelector("#monto");
+    const campoFecha = document.querySelector("#fecha");
+    const mensaje = document.querySelector("#mensaje");
+
+    // Establece la fecha de hoy como valor inicial del formulario.
+    campoFecha.value = new Date().toISOString().slice(0, 10);
+
+    function formatoMoneda(cantidad) {
+      return new Intl.NumberFormat("es-MX", {
+        style: "currency", currency: "MXN"
+      }).format(cantidad);
+    }
+
+    // TEMA: localStorage + JSON. JSON.parse convierte el texto guardado en un arreglo.
+    // JSON.stringify convierte el arreglo a texto para poder almacenarlo en localStorage.
+    function cargarMovimientos() {
+      try {
+        const datosGuardados = localStorage.getItem(CLAVE_STORAGE);
+        return datosGuardados ? JSON.parse(datosGuardados) : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function guardarMovimientos() {
+      localStorage.setItem(CLAVE_STORAGE, JSON.stringify(movimientos));
+    }
+
+    function mostrarMensaje(texto, tipo = "") {
+      mensaje.textContent = texto;
+      mensaje.className = `mensaje ${tipo}`;
+    }
+
+    function actualizarResumen() {
+      // TEMA: .filter() selecciona solo los movimientos que cumplen una condición.
+      const ingresos = movimientos.filter(movimiento => movimiento.tipo === "ingreso");
+      const gastos = movimientos.filter(movimiento => movimiento.tipo === "gasto");
+
+      // TEMA: .reduce() acumula los importes para obtener los totales.
+      const totalIngresos = ingresos.reduce((acumulado, movimiento) => acumulado + movimiento.monto, 0);
+      const totalGastos = gastos.reduce((acumulado, movimiento) => acumulado + movimiento.monto, 0);
+      const saldo = totalIngresos - totalGastos;
+
+      document.querySelector("#totalIngresos").textContent = formatoMoneda(totalIngresos);
+      document.querySelector("#totalGastos").textContent = formatoMoneda(totalGastos);
+      const elementoSaldo = document.querySelector("#saldo");
+      elementoSaldo.textContent = formatoMoneda(saldo);
+      elementoSaldo.className = `monto ${saldo < 0 ? "negativo" : "positivo"}`;
+    }
+
+    function mostrarHistorial() {
+      const contenedorLista = document.querySelector("#listaMovimientos");
+
+      // TEMA: .filter() aplica el filtro seleccionado sin modificar el arreglo original.
+      const movimientosFiltrados = movimientos.filter(movimiento =>
+        filtroActual === "todos" || movimiento.tipo === filtroActual
+      );
+
+      if (movimientosFiltrados.length === 0) {
+        contenedorLista.innerHTML = '<div class="vacio">No hay movimientos para mostrar.</div>';
+      } else {
+        // TEMA: .map() transforma cada movimiento en un elemento visual del historial.
+        // Se escapan caracteres especiales de la descripción para evitar interpretar HTML escrito por el usuario.
+        contenedorLista.innerHTML = movimientosFiltrados.map(movimiento => {
+          const descripcionSegura = movimiento.descripcion.replace(/[&<>"']/g, caracter => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+          })[caracter]);
+          const esIngreso = movimiento.tipo === "ingreso";
+          const signo = esIngreso ? "+" : "−";
+          const clase = esIngreso ? "positivo" : "negativo";
+          const nombreTipo = esIngreso ? "Ingreso" : "Gasto";
+          return `
+            <div class="movimiento">
+              <div class="detalle">
+                <span class="descripcion">${descripcionSegura}</span>
+                <span class="meta">${nombreTipo} · ${movimiento.fecha}</span>
+              </div>
+              <span class="importe ${clase}">${signo}${formatoMoneda(movimiento.monto)}</span>
+            </div>`;
+        }).join("");
+      }
+
+      const cantidad = movimientosFiltrados.length;
+      document.querySelector("#contador").textContent =
+        `${cantidad} ${cantidad === 1 ? "movimiento mostrado" : "movimientos mostrados"}`;
+    }
+
+    function actualizarPagina() {
+      actualizarResumen();
+      mostrarHistorial();
+    }
+
+    // TEMA: Validación sin alert(). Se comprueban los datos y se muestra el error dentro del formulario.
+    formulario.addEventListener("submit", evento => {
+      evento.preventDefault();
+
+      const tipo = campoTipo.value;
+      const descripcion = campoDescripcion.value.trim();
+      const monto = Number(campoMonto.value);
+      const fecha = campoFecha.value;
+
+      if (!descripcion) {
+        mostrarMensaje("Escribe una descripción para el movimiento.", "error");
+        campoDescripcion.focus();
+        return;
+      }
+      if (!Number.isFinite(monto) || monto <= 0) {
+        mostrarMensaje("La cantidad debe ser un número mayor que cero.", "error");
+        campoMonto.focus();
+        return;
+      }
+      if (!fecha) {
+        mostrarMensaje("Selecciona la fecha del movimiento.", "error");
+        campoFecha.focus();
+        return;
+      }
+
+      // TEMA: Objeto y arreglo. Cada movimiento se representa como un objeto y se agrega al arreglo.
+      const nuevoMovimiento = {
+        id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+        tipo,
+        descripcion,
+        monto,
+        fecha
+      };
+
+      movimientos.unshift(nuevoMovimiento);
+      guardarMovimientos();
+      actualizarPagina();
+      formulario.reset();
+      campoFecha.value = new Date().toISOString().slice(0, 10);
+      mostrarMensaje("Movimiento guardado correctamente.", "exito");
+      campoDescripcion.focus();
+    });
+
+    // Los botones cambian el filtro y vuelven a dibujar el historial.
+    document.querySelectorAll("[data-filtro]").forEach(boton => {
+      boton.addEventListener("click", () => {
+        filtroActual = boton.dataset.filtro;
+        document.querySelectorAll("[data-filtro]").forEach(item =>
+          item.classList.toggle("activo", item === boton)
+        );
+        mostrarHistorial();
+      });
+    });
+
+    // Primera actualización al abrir la página.
+    actualizarPagina();
+  </script>
+</body>
+</html>
